@@ -110,7 +110,10 @@ object SupabaseProvider {
                     contentConverter = KotlinxWebsocketSerializationConverter(supabaseJson)
                 }
             }
-            install(Auth)
+            install(Auth) {
+                // Otherwise auth stays "loading" until an activity starts, which never happens on a car-only launch.
+                enableLifecycleCallbacks = false
+            }
             install(Postgrest)
             install(Functions)
             install(Storage)

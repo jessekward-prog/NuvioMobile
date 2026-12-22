@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import android.app.Application
 import android.content.Intent
 import android.content.res.Configuration
 import com.nuvio.app.features.audiosync.AudioSyncFallback
@@ -79,30 +80,15 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesStorage
 import com.nuvio.app.features.watchprogress.ResumePromptStorage
 import com.nuvio.app.features.watchprogress.WatchProgressStorage
 
-open class MainActivity : AppCompatActivity() {
-    private var pipRemoteActionReceiver: PipRemoteActionReceiver? = null
-
-    private fun applyEdgeToEdge() {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(scrim = android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(
-                scrim = 0xFF020404.toInt(),
-            ),
-        )
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        val splashScreen = installSplashScreen()
-        applyEdgeToEdge()
+/** Everything the app needs before [App] can be composed; also used by the Android Auto screen. */
+fun initNuvio(application: Application) {
+        val applicationContext = application.applicationContext
         ThemeSettingsStorage.initialize(applicationContext)
         AppIconPlatform.initialize(applicationContext)
         SentrySettingsStorage.initialize(applicationContext)
         SentryInitializer.start(application)
-        super.onCreate(savedInstanceState)
         AutoSyncPreferencesAndroid.initialize(applicationContext) // AutoSync hook
         AudioSyncFallback.initialize(applicationContext)
-        window.setBackgroundDrawableResource(R.color.nuvio_background)
-        pipRemoteActionReceiver = PipRemoteActionReceiver.register(this)
         SyncClientIdentityStorage.initialize(applicationContext)
         AddonHttpClientProvider.initialize(applicationContext)
         AddonStorage.initialize(applicationContext)
@@ -162,6 +148,27 @@ open class MainActivity : AppCompatActivity() {
         AndroidAppUpdaterPlatform.initialize(applicationContext)
         PlatformLocalAccountDataCleaner.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.initialize(applicationContext)
+}
+
+open class MainActivity : AppCompatActivity() {
+    private var pipRemoteActionReceiver: PipRemoteActionReceiver? = null
+
+    private fun applyEdgeToEdge() {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(scrim = android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(
+                scrim = 0xFF020404.toInt(),
+            ),
+        )
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
+        applyEdgeToEdge()
+        initNuvio(application)
+        super.onCreate(savedInstanceState)
+        window.setBackgroundDrawableResource(R.color.nuvio_background)
+        pipRemoteActionReceiver = PipRemoteActionReceiver.register(this)
         EpisodeReleaseNotificationPlatform.bindActivity(this)
         handleIncomingAppIntent(intent)
 

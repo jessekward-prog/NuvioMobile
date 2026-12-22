@@ -1,3 +1,12 @@
+import com.android.build.api.instrumentation.AsmClassVisitorFactory
+import com.android.build.api.instrumentation.ClassContext
+import com.android.build.api.instrumentation.ClassData
+import com.android.build.api.instrumentation.FramesComputationMode
+import com.android.build.api.instrumentation.InstrumentationParameters
+import com.android.build.api.instrumentation.InstrumentationScope
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.MethodVisitor
+import org.objectweb.asm.Opcodes
 import java.util.Properties
 
 fun readXcconfigValue(file: File, key: String): String? {
@@ -79,6 +88,8 @@ android {
     productFlavors {
         create("full") {
             dimension = "distribution"
+            // Own id, so it installs beside official Nuvio.
+            applicationId = "xyz.cmdward.nuvioauto"
         }
         create("playstore") {
             dimension = "distribution"
@@ -215,6 +226,10 @@ dependencies {
     implementation(project(":composeApp"))
     implementation(libs.androidx.appcompat)
     implementation(libs.compose.runtime)
+    "fullImplementation"(libs.androidx.activity.compose)
+    "fullImplementation"("androidx.car.app:app:1.7.0")
+    "fullImplementation"("androidx.navigationevent:navigationevent-compose:1.1.1")
+    "fullImplementation"("androidx.car.app:app-projected:1.7.0")
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     baselineProfile(project(":baselineprofile"))
     debugImplementation(libs.compose.uiTooling)
@@ -230,3 +245,35 @@ dependencies {
 extra["usenetSdkDirectory"] = androidComponents.sdkComponents.sdkDirectory.get().asFile.absolutePath
 extra["usenetNdkVersion"] = android.ndkVersion
 apply(from = rootProject.file("native/usenet/android.gradle.kts"))
+
+// Android Auto draws the app on a virtual display, which rejects the normal dialog window type.
+// Every Dialog subclass (Compose dialogs, bottom sheets) gets CarDialogs.adopt() at the end of its constructor.
+abstract class CarDialogFactory : AsmClassVisitorFactory<InstrumentationParameters.None> {
+    override fun isInstrumentable(classData: ClassData) = "android.app.Dialog" in classData.superClasses
+
+    override fun createClassVisitor(classContext: ClassContext, nextClassVisitor: ClassVisitor): ClassVisitor =
+        object : ClassVisitor(Opcodes.ASM9, nextClassVisitor) {
+            override fun visitMethod(access: Int, name: String, desc: String, sig: String?, exceptions: Array<String>?): MethodVisitor? {
+                val next = super.visitMethod(access, name, desc, sig, exceptions)
+                if (name != "<init>") return next
+                return object : MethodVisitor(Opcodes.ASM9, next) {
+                    override fun visitInsn(opcode: Int) {
+                        if (opcode == Opcodes.RETURN) {
+                            super.visitVarInsn(Opcodes.ALOAD, 0)
+                            super.visitMethodInsn(
+                                Opcodes.INVOKESTATIC, "com/nuvio/android/car/CarDialogs", "adopt", "(Landroid/app/Dialog;)V", false,
+                            )
+                        }
+                        super.visitInsn(opcode)
+                    }
+                }
+            }
+        }
+}
+
+androidComponents {
+    onVariants(selector().withFlavor("distribution" to "full")) { variant ->
+        variant.instrumentation.transformClassesWith(CarDialogFactory::class.java, InstrumentationScope.ALL) {}
+        variant.instrumentation.setAsmFramesComputationMode(FramesComputationMode.COMPUTE_FRAMES_FOR_INSTRUMENTED_METHODS)
+    }
+}
