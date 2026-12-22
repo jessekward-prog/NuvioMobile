@@ -1,5 +1,12 @@
 package com.nuvio.android.car
 
+import com.nuvio.android.R
+import androidx.core.graphics.drawable.IconCompat
+import androidx.car.app.model.Row
+import androidx.car.app.model.ListTemplate
+import androidx.car.app.model.ItemList
+import androidx.car.app.model.CarIcon
+import android.graphics.Rect
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -98,11 +105,12 @@ class NuvioCarSession : Session() {
                 val surface = container.surface ?: return
                 stage.show(
                     surface, container.width, container.height,
-                    // Never wider than 700 dp: the tablet layout's side menu does not scroll and is cut off on a short car screen.
-                    maxOf(container.dpi, container.width * 160 / 700))
+                    // 1400 dp across: small text and posters, so more fits without scrolling.
+                    maxOf(120, container.width * 160 / 1400))
                 watchSpeed()
             }
             override fun onSurfaceDestroyed(container: SurfaceContainer) = stage.detach()
+            override fun onStableAreaChanged(area: Rect) = stage.inset(area)
             override fun onClick(x: Float, y: Float) = stage.tap(x, y)
             override fun onScroll(distanceX: Float, distanceY: Float) = stage.drag(distanceX, distanceY)
             override fun onFling(velocityX: Float, velocityY: Float) = stage.fling(velocityX, velocityY)
@@ -205,22 +213,48 @@ private class NuvioCarScreen(
         })
     }
 
-    private fun action(title: String, run: () -> Unit) =
-        Action.Builder().setTitle(title).setOnClickListener { run() }.build()
-
     // Never call navigationStarted(): it takes the instrument cluster from Maps.
-    override fun onGetTemplate(): Template = NavigationTemplate.Builder()
-        .setActionStrip(
-            ActionStrip.Builder()
-                .apply {
-                    if (!moving()) {
-                        addAction(action("Back", back))
-                        addAction(action("Type", type))
-                    }
-                }
-                .addAction(action("Play / Pause", playPause))
+    // One icon: the host draws the strip over the page, so everything else lives in the menu.
+    override fun onGetTemplate(): Template {
+        val action = if (moving()) {
+            icon(R.drawable.ic_play_pause, playPause)
+        } else {
+            icon(R.drawable.ic_menu) { screenManager.push(NuvioMenuScreen(carContext, back, playPause, type)) }
+        }
+        return NavigationTemplate.Builder()
+            .setActionStrip(ActionStrip.Builder().addAction(action).build())
+            // PAN has to be offered or the host keeps scroll gestures to itself.
+            .setMapActionStrip(ActionStrip.Builder().addAction(Action.PAN).build())
+            .build()
+    }
+
+    private fun icon(drawable: Int, run: () -> Unit) = Action.Builder()
+        .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, drawable)).build())
+        .setOnClickListener { run() }
+        .build()
+}
+
+private class NuvioMenuScreen(
+    context: CarContext,
+    private val back: () -> Unit,
+    private val playPause: () -> Unit,
+    private val type: () -> Unit,
+) : Screen(context) {
+    private fun row(title: String, run: () -> Unit) = Row.Builder().setTitle(title).setOnClickListener {
+        screenManager.pop()
+        run()
+    }.build()
+
+    override fun onGetTemplate(): Template = ListTemplate.Builder()
+        .setSingleList(
+            ItemList.Builder()
+                .addItem(row("Back", back))
+                .addItem(row("Play / Pause", playPause))
+                .addItem(row("Type", type))
                 .build()
         )
+        .setTitle("Nuvio")
+        .setHeaderAction(Action.BACK)
         .build()
 }
 

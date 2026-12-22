@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.ui.LocalCarScreen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -69,6 +70,7 @@ internal fun StreamCard(
     currentLabel: String? = null,
     outlined: Boolean = false,
 ) {
+    val car = LocalCarScreen.current
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val cardShape = RoundedCornerShape(12.dp)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
@@ -78,7 +80,7 @@ internal fun StreamCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 68.dp)
+            .heightIn(min = if (car) 48.dp else 68.dp)
             .shadow(
                 elevation = 2.dp,
                 shape = cardShape,
@@ -109,7 +111,7 @@ internal fun StreamCard(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            .padding(14.dp),
+            .padding(if (car) 8.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -150,10 +152,12 @@ internal fun StreamCard(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp,
+                        fontSize = if (car) 10.sp else 12.sp,
+                        lineHeight = if (car) 13.sp else 18.sp,
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = if (car) 3 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -244,9 +248,9 @@ private fun StreamNameWithInstantService(
     trailingContent: @Composable RowScope.() -> Unit = {},
 ) {
     val nameStyle = MaterialTheme.typography.bodyMedium.copy(
-        fontSize = 14.sp,
+        fontSize = if (LocalCarScreen.current) 11.sp else 14.sp,
         fontWeight = FontWeight.Bold,
-        lineHeight = 20.sp,
+        lineHeight = if (LocalCarScreen.current) 14.sp else 20.sp,
         letterSpacing = 0.sp,
     )
     val instantLabel = if (appendInstantServiceToDefaultName) {

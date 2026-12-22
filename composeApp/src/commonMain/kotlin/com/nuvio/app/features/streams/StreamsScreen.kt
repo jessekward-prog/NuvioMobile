@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.ui.LocalCarScreen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -240,7 +241,7 @@ fun StreamsScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        val isTabletLayout = maxWidth >= 768.dp
+        val isTabletLayout = maxWidth >= 768.dp && !LocalCarScreen.current
 
         if (isTabletLayout) {
             TabletStreamsLayout(
@@ -555,7 +556,7 @@ private fun MovieHeroBlock(
         modifier = modifier
             .fillMaxWidth()
             .padding(centeredVerticalBarPadding())
-            .height(140.dp)
+            .height(if (LocalCarScreen.current) 48.dp else 140.dp)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
         contentAlignment = Alignment.Center,
     ) {
@@ -564,7 +565,7 @@ private fun MovieHeroBlock(
                 model = logoUrl,
                 contentDescription = title,
                 modifier = Modifier
-                    .height(80.dp)
+                    .height(if (LocalCarScreen.current) 32.dp else 80.dp)
                     .fillMaxWidth(0.85f),
                 contentScale = ContentScale.Fit,
                 onError = { logoLoadError = true },
@@ -643,10 +644,10 @@ private fun EpisodeHeroBlock(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(220.dp)
+            .height(if (LocalCarScreen.current) 84.dp else 220.dp)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
             .padding(LocalVerticalBarPadding.current)
-            .padding(horizontal = 16.dp)
+            .padding(start = if (LocalCarScreen.current) 64.dp else 16.dp, end = 16.dp)
             .padding(bottom = 12.dp),
         verticalArrangement = Arrangement.Bottom,
     ) {
@@ -662,7 +663,7 @@ private fun EpisodeHeroBlock(
         Text(
             text = localizedEpisodeTitle(episodeTitle, episodeNumber) ?: episodeTitle,
             style = MaterialTheme.typography.titleLarge.copy(
-                fontSize = 24.sp,
+                fontSize = if (LocalCarScreen.current) 18.sp else 24.sp,
                 fontWeight = FontWeight.Bold,
             ),
             color = MaterialTheme.colorScheme.onBackground,
@@ -723,6 +724,7 @@ internal fun StreamList(
         listState.scrollToItem(0)
     }
 
+    val columns = if (LocalCarScreen.current) 2 else 1
     CompositionLocalProvider(LocalStreamSizeLabelFormat provides formatStreamSize) {
     LazyColumn(
         state = listState,
@@ -785,6 +787,7 @@ internal fun StreamList(
                         onStreamLongPress = onStreamLongPress,
                         resumePositionMs = resumePositionMs,
                         resumeProgressFraction = resumeProgressFraction,
+                        columns = columns,
                     )
                 }
                 if (anyLoading) {
@@ -816,6 +819,7 @@ private fun LazyListScope.streamSection(
     onStreamLongPress: (StreamItem) -> Unit,
     resumePositionMs: Long?,
     resumeProgressFraction: Float?,
+    columns: Int,
 ) {
     if (group.streams.isEmpty() && !group.isLoading) return
 
@@ -843,48 +847,60 @@ private fun LazyListScope.streamSection(
             }
         }
 
-        itemsIndexed(
-            items = sourceStreams,
-            key = { index, stream ->
+        val rows = sourceStreams.withIndex().chunked(columns)
+        items(
+            items = rows,
+            key = { row ->
                 streamCardRenderKey(
                     sectionKey = sectionKey,
                     sourceIndex = sourceIndex,
-                    itemIndex = index,
-                    stream = stream,
+                    itemIndex = row.first().index,
+                    stream = row.first().value,
                 )
             },
-        ) { _, stream ->
-            val isSelectable = stream.isSelectableForPlayback(debridEnabled)
-            val isUnsupportedTorrentStream =
-                stream.needsLocalDebridResolve &&
-                    !AppFeaturePolicy.p2pEnabled &&
-                    !(debridEnabled && stream.isAddonDebridCandidate)
-            StreamCard(
-                stream = stream,
-                enabled = isSelectable || isUnsupportedTorrentStream,
-                appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
-                showFileSizeBadges = showFileSizeBadges,
-                showAddonLogo = showAddonLogo,
-                badgePlacement = badgePlacement,
-                onClick = {
-                    if (isSelectable) {
-                        onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
-                    } else if (isUnsupportedTorrentStream) {
-                        NuvioToastController.show(torrentNotSupportedText)
-                    }
-                },
-                onLongClick = {
-                    if (
-                        stream.playableDirectUrl != null ||
-                        stream.shouldOpenExternally ||
-                        stream.isAddonDebridCandidate ||
-                        stream.needsServerPreparation
-                    ) {
-                        onStreamLongPress(stream)
-                    }
-                },
-            )
-            Spacer(modifier = Modifier.height(10.dp))
+        ) { row ->
+            val card: @Composable (StreamItem, Modifier) -> Unit = { stream, cardModifier ->
+                val isSelectable = stream.isSelectableForPlayback(debridEnabled)
+                val isUnsupportedTorrentStream =
+                    stream.needsLocalDebridResolve &&
+                        !AppFeaturePolicy.p2pEnabled &&
+                        !(debridEnabled && stream.isAddonDebridCandidate)
+                StreamCard(
+                    stream = stream,
+                    enabled = isSelectable || isUnsupportedTorrentStream,
+                    appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
+                    showFileSizeBadges = showFileSizeBadges,
+                    showAddonLogo = showAddonLogo,
+                    badgePlacement = badgePlacement,
+                    modifier = cardModifier,
+                    onClick = {
+                        if (isSelectable) {
+                            onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
+                        } else if (isUnsupportedTorrentStream) {
+                            NuvioToastController.show(torrentNotSupportedText)
+                        }
+                    },
+                    onLongClick = {
+                        if (
+                            stream.playableDirectUrl != null ||
+                            stream.shouldOpenExternally ||
+                            stream.isAddonDebridCandidate ||
+                            stream.needsServerPreparation
+                        ) {
+                            onStreamLongPress(stream)
+                        }
+                    },
+                )
+            }
+            if (columns == 1) {
+                card(row.first().value, Modifier)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { card(it.value, Modifier.weight(1f)) }
+                    repeat(columns - row.size) { Spacer(modifier = Modifier.weight(1f)) }
+                }
+            }
+            Spacer(modifier = Modifier.height(if (columns == 1) 10.dp else 6.dp))
         }
     }
 }

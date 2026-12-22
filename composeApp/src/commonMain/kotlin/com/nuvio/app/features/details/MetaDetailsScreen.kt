@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.core.ui.LocalCarScreen
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -915,6 +916,16 @@ fun MetaDetailsScreen(
                         }
                     }
                 }
+                // The car has no room for a title page in front of a movie: go straight to its streams,
+                // once, so Back still returns here instead of bouncing forward again.
+                val carScreen = LocalCarScreen.current
+                var carStreamsOpened by rememberSaveable(meta.id) { mutableStateOf(false) }
+                LaunchedEffect(carScreen, isPrimaryPlayEnabled) {
+                    if (carScreen && !carStreamsOpened && isPrimaryPlayEnabled && !hasEpisodes && meta.type != "series") {
+                        carStreamsOpened = true
+                        onPrimaryPlayClick()
+                    }
+                }
                 val manualPlayHandler = onPlayManually
                 val showManualPlayOption = manualPlayHandler != null && StreamAutoPlayPolicy.isEffectivelyEnabled(playerSettingsUiState)
                 val onPrimaryPlayLongClick: (() -> Unit)? = manualPlayHandler
@@ -1090,7 +1101,13 @@ fun MetaDetailsScreen(
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val colorScheme = MaterialTheme.colorScheme
                     val useTabletLayout = minOf(maxWidth, maxHeight) >= 600.dp
-                    val sectionSettings = if (useTabletLayout) {
+                    val sectionSettings = if (carScreen) {
+                        metaScreenSettingsUiState.copy(
+                            items = metaScreenSettingsUiState.items.filter {
+                                it.key == MetaScreenSectionKey.ACTIONS || it.key == MetaScreenSectionKey.EPISODES
+                            },
+                        )
+                    } else if (useTabletLayout) {
                         metaScreenSettingsUiState.copy(
                             items = metaScreenSettingsUiState.items.filterNot { it.key in tabletHeroSectionKeys },
                         )
@@ -1266,7 +1283,15 @@ fun MetaDetailsScreen(
                                         .zIndex(1f),
                                 ) {
                                     item(key = "detail-hero") {
-                                        if (useTabletLayout) {
+                                        if (carScreen) {
+                                            Text(
+                                                text = meta.name,
+                                                style = MaterialTheme.typography.titleLarge,
+                                                color = MaterialTheme.colorScheme.onBackground,
+                                                maxLines = 1,
+                                                modifier = Modifier.padding(start = 64.dp, end = 64.dp, top = 16.dp, bottom = 8.dp),
+                                            )
+                                        } else if (useTabletLayout) {
                                             TabletDetailHero(
                                                 meta = meta,
                                                 showOverview = isSectionEnabled(MetaScreenSectionKey.OVERVIEW),

@@ -1,9 +1,11 @@
 package com.nuvio.android.car
 
+import com.nuvio.app.core.ui.LocalCarScreen
 import android.app.Application
 import android.app.Presentation
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -81,6 +83,25 @@ class CarStage(private val context: Context) {
         }
     }
 
+    private var pictureView: View? = null
+    private val stable = Rect()
+
+    /** Keeps the page clear of the launcher rail and media card, which the surface runs under. */
+    fun inset(area: Rect) {
+        stable.set(area)
+        surfaceSize?.let { (width, height) -> fit(width, height) }
+    }
+
+    // Held to 16:9: car screens are often wider, so the spare width stays black.
+    private fun fit(width: Int, height: Int) {
+        surfaceSize = width to height
+        val side = maxOf(0, (width - height * 16 / 9) / 2)
+        val area = if (stable.isEmpty) Rect(0, 0, width, height) else stable
+        pictureView?.setPadding(maxOf(side, area.left), 0, maxOf(side, width - area.right), maxOf(0, height - area.bottom))
+    }
+
+    private var surfaceSize: Pair<Int, Int>? = null
+
     fun show(surface: Surface, width: Int, height: Int, dpi: Int) {
         if (width <= 0 || height <= 0) return
         this.surface = surface
@@ -101,15 +122,15 @@ class CarStage(private val context: Context) {
             host = owners
             picture = screen("nuvio", width, height, dpi, com.nuvio.app.R.style.Theme_Nuvio) { c ->
                 ComposeView(c).apply {
-                    // The head unit's action strip covers the top of the surface and takes its touches.
-                    // Held to 16:9: car screens are often wider, so the spare width stays black.
-                    val side = maxOf(0, (width - height * 16 / 9) / 2)
-                    setPadding(side, height * 19 / 100, side, 0)
+                    // Full screen: the action strip is one small icon drawn over the page, so no top margin.
+                    pictureView = this
+                    fit(width, height)
                     setContent {
                         CompositionLocalProvider(
                             LocalOnBackPressedDispatcherOwner provides owners,
                             LocalNavigationEventDispatcherOwner provides owners,
                             LocalActivityResultRegistryOwner provides owners,
+                            LocalCarScreen provides true,
                         ) { App() }
                     }
                 }
@@ -122,6 +143,7 @@ class CarStage(private val context: Context) {
             }
         } else {
             listOfNotNull(picture, cover).forEach { it.display.resize(width, height, dpi) }
+            fit(width, height)
         }
         route()
     }
