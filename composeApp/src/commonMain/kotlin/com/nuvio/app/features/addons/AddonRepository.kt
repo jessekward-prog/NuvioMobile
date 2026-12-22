@@ -77,7 +77,10 @@ object AddonRepository {
         currentProfileId = effectiveProfileId
         log.d { "initialize() — loading local addons for profile $currentProfileId" }
 
-        val storedUrls = dedupeManifestUrls(AddonStorage.loadInstalledAddonUrls(currentProfileId))
+        // This fork always carries Cinemeta so Home has popular titles; it can still be switched off.
+        val storedUrls = dedupeManifestUrls(
+            AddonStorage.loadInstalledAddonUrls(currentProfileId) + "https://v3-cinemeta.strem.io/manifest.json",
+        )
         val enabledByUrl = loadLocalEnabledStates()
         log.d { "initialize() — local addon count: ${storedUrls.size}" }
         if (storedUrls.isEmpty()) return

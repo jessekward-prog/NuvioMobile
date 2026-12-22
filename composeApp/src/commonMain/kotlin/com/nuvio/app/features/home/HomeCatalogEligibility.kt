@@ -11,6 +11,7 @@ import com.nuvio.app.features.addons.requiredGenreDefault
  */
 internal fun AddonCatalog.shouldShowOnHome(): Boolean {
     if (isSearchOnlyCatalog()) return false
+    if (type == "other") return false // This fork keeps file lists (debrid downloads) off Home.
     showInHome?.let { return it }
     return canBeRequestedWith(requiredGenreDefault())
 }

@@ -99,7 +99,7 @@ suspend fun fetchCatalogPage(
         null
     }
     return CatalogPage(
-        items = parsed.items,
+        items = parsed.items.withLookedUpPosters(),
         rawItemCount = parsed.rawItemCount,
         nextSkip = nextSkip,
     )

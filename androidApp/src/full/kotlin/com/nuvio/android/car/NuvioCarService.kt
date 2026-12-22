@@ -115,7 +115,13 @@ class NuvioCarSession : Session() {
             }
         })
         if (!granted(android.Manifest.permission.ACCESS_FINE_LOCATION) || !granted(CAR_SPEED)) {
-            carContext.requestPermissions(listOf(android.Manifest.permission.ACCESS_FINE_LOCATION, CAR_SPEED)) { _, _ -> watchSpeed() }
+            carContext.requestPermissions(listOf(android.Manifest.permission.ACCESS_FINE_LOCATION, CAR_SPEED)) { _, _ ->
+                watchSpeed()
+                // Android grants car speed without a dialog, but only once location is already allowed.
+                if (granted(android.Manifest.permission.ACCESS_FINE_LOCATION) && !granted(CAR_SPEED)) {
+                    carContext.requestPermissions(listOf(CAR_SPEED)) { _, _ -> watchSpeed() }
+                }
+            }
         }
         update()
         return screen

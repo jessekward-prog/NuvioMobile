@@ -102,7 +102,9 @@ class CarStage(private val context: Context) {
             picture = screen("nuvio", width, height, dpi, com.nuvio.app.R.style.Theme_Nuvio) { c ->
                 ComposeView(c).apply {
                     // The head unit's action strip covers the top of the surface and takes its touches.
-                    setPadding(0, height * 19 / 100, 0, 0)
+                    // Held to 16:9: car screens are often wider, so the spare width stays black.
+                    val side = maxOf(0, (width - height * 16 / 9) / 2)
+                    setPadding(side, height * 19 / 100, side, 0)
                     setContent {
                         CompositionLocalProvider(
                             LocalOnBackPressedDispatcherOwner provides owners,
