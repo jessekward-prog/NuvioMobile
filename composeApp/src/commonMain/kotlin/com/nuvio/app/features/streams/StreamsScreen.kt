@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -552,11 +553,42 @@ private fun MovieHeroBlock(
     var logoLoadError by remember(logo) { mutableStateOf(false) }
     val logoUrl = logo?.takeIf { it.isNotBlank() }
 
+    if (LocalCarScreen.current) {
+        // Side padding clears the back arrow (left) and the car menu icon (right).
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                .padding(start = 64.dp, end = 80.dp)
+                .height(64.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 16.dp),
+            )
+            if (logoUrl != null && !logoLoadError) {
+                AsyncImage(
+                    model = logoUrl,
+                    contentDescription = null,
+                    modifier = Modifier.height(64.dp).widthIn(max = 240.dp),
+                    contentScale = ContentScale.Fit,
+                    onError = { logoLoadError = true },
+                )
+            }
+        }
+        return
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(centeredVerticalBarPadding())
-            .height(if (LocalCarScreen.current) 48.dp else 140.dp)
+            .height(140.dp)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
         contentAlignment = Alignment.Center,
     ) {
@@ -565,7 +597,7 @@ private fun MovieHeroBlock(
                 model = logoUrl,
                 contentDescription = title,
                 modifier = Modifier
-                    .height(if (LocalCarScreen.current) 32.dp else 80.dp)
+                    .height(80.dp)
                     .fillMaxWidth(0.85f),
                 contentScale = ContentScale.Fit,
                 onError = { logoLoadError = true },
