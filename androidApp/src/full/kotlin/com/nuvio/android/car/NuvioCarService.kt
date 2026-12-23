@@ -16,6 +16,7 @@ import android.location.LocationManager
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.KeyEvent
@@ -76,6 +77,10 @@ class NuvioCarSession : Session() {
         }
         stage.onType = type
         val screen = NuvioCarScreen(carContext, back = stage::back, playPause = ::playPause, type = type)
+        // Coming back from split screen, Android Auto mixes old and new areas and can end on an old one, then
+        // sends nothing at the next split either. A redraw makes it send the right one.
+        val main = Handler(Looper.getMainLooper())
+        val recheck = Runnable { screen.invalidate() }
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(object : SurfaceCallback {
             override fun onSurfaceAvailable(container: SurfaceContainer) {
                 val surface = container.surface ?: return
@@ -87,7 +92,11 @@ class NuvioCarSession : Session() {
                 watchSpeed()
             }
             override fun onSurfaceDestroyed(container: SurfaceContainer) = stage.detach()
-            override fun onStableAreaChanged(area: Rect) = stage.inset(area)
+            override fun onStableAreaChanged(area: Rect) {
+                stage.inset(area)
+                main.removeCallbacks(recheck)
+                main.postDelayed(recheck, 300)
+            }
             override fun onClick(x: Float, y: Float) = stage.tap(x, y)
             // Two quick taps arrive as one zoom of exactly 2x, with no click for either of them.
             override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {

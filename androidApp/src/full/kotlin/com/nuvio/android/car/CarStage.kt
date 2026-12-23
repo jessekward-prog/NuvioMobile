@@ -111,18 +111,9 @@ class CarStage(private val context: Context) {
 
     private var pictureView: View? = null
     private val stable = Rect()
-    private var newSurface = false
-    private val settling = Runnable {}
 
     /** Keeps the page clear of the launcher rail and media card, which the surface runs under. */
     fun inset(area: Rect) {
-        // Coming back from split screen, Android Auto sends the right area first, then the old one again,
-        // and takes ten seconds to correct itself. So the first one after a new surface holds for a second.
-        if (newSurface) {
-            newSurface = false
-            main.removeCallbacks(settling)
-            main.postDelayed(settling, 1000)
-        } else if (main.hasCallbacks(settling)) return
         stable.set(area)
         surfaceSize?.let { (width, height) -> fit(width, height) }
     }
@@ -190,7 +181,6 @@ class CarStage(private val context: Context) {
             listOfNotNull(picture, cover).forEach { it.display.resize(width, height, dpi) }
             fit(width, height)
         }
-        newSurface = true
         route()
     }
 
