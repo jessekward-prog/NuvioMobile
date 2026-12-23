@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.ui.CarScreenActive
 import com.nuvio.app.core.ui.carRadius
 import com.nuvio.app.core.ui.LocalCarScreen
 import androidx.compose.animation.AnimatedVisibility
@@ -854,7 +855,12 @@ private fun LazyListScope.streamSection(
     resumeProgressFraction: Float?,
     columns: Int,
 ) {
-    if (group.streams.isEmpty() && !group.isLoading) return
+    val visibleStreams = if (CarScreenActive) {
+        group.streams.filterNot { stream -> stream.isUnavailableOnCar }
+    } else {
+        group.streams
+    }
+    if (visibleStreams.isEmpty() && !group.isLoading) return
 
     if (showHeader) {
         item(key = "header_$sectionKey") {
@@ -865,8 +871,7 @@ private fun LazyListScope.streamSection(
             )
         }
     }
-
-    val streamsBySource = group.streams.groupBy { stream ->
+    val streamsBySource = visibleStreams.groupBy { stream ->
         stream.sourceName?.takeIf { it.isNotBlank() } ?: stream.addonName
     }
     val sortedSources = streamsBySource.keys.sortedBy { it.lowercase() }

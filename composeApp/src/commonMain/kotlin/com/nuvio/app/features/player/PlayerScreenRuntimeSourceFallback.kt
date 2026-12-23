@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.ui.CarScreenActive
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.debrid.DebridSettingsRepository
@@ -9,8 +10,13 @@ import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.isSelectableForPlayback
 import com.nuvio.app.features.usenet.UsenetPlayback
+import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
 import com.nuvio.app.isIos
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.debrid_resolve_failed
+import org.jetbrains.compose.resources.getString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -103,6 +109,83 @@ internal fun PlayerScreenRuntime.tryNextUsenetReleaseAfterError(message: String?
         }
         log.i { "Usenet release failed, falling back to the next release from ${next.addonName}" }
         playReplacementSource(next, url, videoId)
+    }
+    return true
+}
+
+/**
+ * A debrid service can hand back a short "still downloading" clip instead of the film. On the car
+ * that clip is skipped and the next playable source is opened.
+ */
+internal fun PlayerScreenRuntime.trySkipDebridPlaceholder(): Boolean {
+    if (!CarScreenActive) return false
+    if (!isShortPlaceholderDuration(playbackSnapshot.durationMs)) return false
+    if (sourceFallbackJob?.isActive == true) return true
+    val failedUrl = activeSourceUrl
+    if (failedUrl.isBlank()) return false
+    val videoId = activeVideoId ?: return false
+
+    activeStream?.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
+    val season = activeSeasonNumber
+    val episode = activeEpisodeNumber
+    errorMessage = null
+    shouldPlay = false
+
+    sourceFallbackJob = scope.launch {
+        try {
+            PlayerStreamsRepository.loadSources(
+                type = contentType ?: parentMetaType,
+                parentMetaId = parentMetaId,
+                videoId = videoId,
+                season = season,
+                episode = episode,
+            )
+            var polls = 0
+            val debridEnabled = DebridSettingsRepository.snapshot().canResolvePlayableLinks
+            while (true) {
+                if (activeSourceUrl != failedUrl) return@launch
+                val state = PlayerStreamsRepository.sourceState.value
+                val next = state.groups.flatMap { it.streams }.firstOrNull { stream ->
+                    val key = stream.playerSourceIdentityKey()
+                    (key == null || key !in sourceFallbackTriedKeys) &&
+                        stream.isSelectableForPlayback(debridEnabled) &&
+                        stream.playableDirectUrl != failedUrl
+                }
+                if (next == null) {
+                    val searchDone = state.emptyStateReason != null || (!state.isAnyLoading && state.groups.isNotEmpty())
+                    if (searchDone || polls >= SOURCE_FALLBACK_POLL_COUNT) break
+                    delay(SOURCE_FALLBACK_POLL_INTERVAL_MS)
+                    polls++
+                    continue
+                }
+                next.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
+                val playable = if (next.needsUsenetPreparation) {
+                    try {
+                        UsenetPlayback.prepare(next, season, episode)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                } else {
+                    when (val resolved = DirectDebridPlaybackResolver.resolveToPlayableStream(next, season, episode)) {
+                        is DirectDebridPlayableResult.Success -> resolved.stream
+                        else -> null
+                    }
+                }
+                val url = playable?.playableDirectUrl
+                if (playable == null || url.isNullOrBlank() || url == failedUrl) continue
+                playReplacementSource(playable, url, videoId)
+                shouldPlay = true
+                return@launch
+            }
+        } finally {
+            PlayerStreamsRepository.stopSourcesLoading()
+        }
+        if (activeSourceUrl == failedUrl) {
+            errorMessage = getString(Res.string.debrid_resolve_failed)
+            controlsVisible = !playerControlsLocked
+        }
     }
     return true
 }

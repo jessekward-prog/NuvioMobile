@@ -8,6 +8,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 /** True on the Android Auto surface: short and wide, so pages keep only what picks something to play. */
 val LocalCarScreen = staticCompositionLocalOf { false }
 
+/** Same fact as [LocalCarScreen], for stream and player code that runs outside composition. */
+var CarScreenActive: Boolean = false
+
 val CarCornerRadius = 4.dp
 
 @Composable

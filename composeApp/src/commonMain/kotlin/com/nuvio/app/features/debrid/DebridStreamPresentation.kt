@@ -1,8 +1,10 @@
 package com.nuvio.app.features.debrid
 
+import com.nuvio.app.core.ui.CarScreenActive
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamDebridCacheState
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.isUnavailableOnCar
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 
@@ -10,8 +12,13 @@ object DebridStreamPresentation {
     private val formatter = DebridStreamFormatter()
 
     fun apply(groups: List<AddonStreamGroup>, settings: DebridSettings): List<AddonStreamGroup> {
-        if (!settings.canResolvePlayableLinks) return groups
-        return groups.map { group ->
+        val visibleGroups = if (!CarScreenActive) {
+            groups
+        } else {
+            groups.map { group -> group.copy(streams = group.streams.filterNot { stream -> stream.isUnavailableOnCar }) }
+        }
+        if (!settings.canResolvePlayableLinks) return visibleGroups
+        return visibleGroups.map { group ->
             val visibleStreams = group.streams
                 .filterNot { stream -> stream.isInactiveResolverStream(settings) }
                 .filterNot { stream -> stream.isUncachedDebridStream }

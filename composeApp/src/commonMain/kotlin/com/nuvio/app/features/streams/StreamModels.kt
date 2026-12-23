@@ -1,6 +1,7 @@
 package com.nuvio.app.features.streams
 
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.ui.CarScreenActive
 import com.nuvio.app.features.servers.ServerPlaybackTarget
 import com.nuvio.app.features.usenet.UsenetRepository
 import kotlinx.serialization.Serializable
@@ -220,14 +221,32 @@ private fun String?.extractBtihInfoHash(): String? {
         .takeIf { it.isNotEmpty() }
 }
 
-fun StreamItem.isSelectableForPlayback(debridEnabled: Boolean): Boolean =
-    playableDirectUrl != null ||
+fun StreamItem.isSelectableForPlayback(debridEnabled: Boolean): Boolean {
+    if (CarScreenActive && isUnavailableOnCar) return false
+    return playableDirectUrl != null ||
         (isUsenet && UsenetRepository.isSupported) ||
         serverTarget != null ||
         shouldOpenExternally ||
         youTubeIdToResolve != null ||
         (AppFeaturePolicy.p2pEnabled && needsLocalDebridResolve && p2pInfoHash != null) ||
         (debridEnabled && isAddonDebridCandidate)
+}
+
+/** Debrid download waits and unresolved torrents cannot start a film on the car. */
+val StreamItem.isUnavailableOnCar: Boolean
+    get() = isDebridDownloadWait ||
+        (needsLocalDebridResolve && debridCacheStatus?.state != StreamDebridCacheState.CACHED)
+
+val StreamItem.isDebridDownloadWait: Boolean
+    get() {
+        if (debridCacheStatus?.state == StreamDebridCacheState.NOT_CACHED) return true
+        if (clientResolve?.isCached == false) return true
+        val text = listOfNotNull(name, title, description).joinToString(" ")
+        return DebridDownloadLabel.containsMatchIn(text)
+    }
+
+private val DebridDownloadLabel =
+    Regex("""(?i)(?:\[?\s*(?:rd|tb|pm|ad)\s*download\s*]?|\bnot\s+cached\b|\buncached\b)""")
 
 data class StreamBehaviorHints(
     val bingeGroup: String? = null,

@@ -1,5 +1,6 @@
 package com.nuvio.android.car
 
+import com.nuvio.app.core.ui.CarScreenActive
 import com.nuvio.app.core.ui.LocalCarScreen
 import android.app.Application
 import android.app.Presentation
@@ -141,6 +142,7 @@ class CarStage(private val context: Context) {
                 setViewTreeSavedStateRegistryOwner(owners)
                 setViewTreeNavigationEventDispatcherOwner(owners)
             }
+            CarScreenActive = true
         } else {
             listOfNotNull(picture, cover).forEach { it.display.resize(width, height, dpi) }
             fit(width, height)
@@ -156,6 +158,7 @@ class CarStage(private val context: Context) {
     }
 
     fun release() {
+        CarScreenActive = false
         detach()
         main.removeCallbacksAndMessages(null)
         dragging = false

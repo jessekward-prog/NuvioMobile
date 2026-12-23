@@ -1,5 +1,6 @@
 package com.nuvio.app.features.debrid
 
+import com.nuvio.app.core.ui.CarScreenActive
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamClientResolve
@@ -268,6 +269,45 @@ class DebridStreamPresentationTest {
         ).single().streams
 
         assertEquals(listOf("1080p TB Instant"), presented.map { it.name })
+    }
+
+    @Test
+    fun `hides debrid download streams on the car`() {
+        val cached = StreamItem(
+            name = "[RD+] Torrentio",
+            url = "https://example.test/cached.mkv",
+            addonName = "Torrentio RD",
+            addonId = "addon:torrentio",
+        )
+        val download = StreamItem(
+            name = "[RD download] Torrentio",
+            url = "https://example.test/download.mkv",
+            addonName = "Torrentio RD",
+            addonId = "addon:torrentio",
+        )
+        val groups = listOf(
+            AddonStreamGroup(
+                addonName = "Torrentio RD",
+                addonId = "addon:torrentio",
+                streams = listOf(cached, download),
+            ),
+        )
+        val settings = DebridSettings(enabled = false)
+
+        CarScreenActive = false
+        try {
+            assertEquals(
+                listOf("[RD+] Torrentio", "[RD download] Torrentio"),
+                DebridStreamPresentation.apply(groups, settings).single().streams.map { it.name },
+            )
+            CarScreenActive = true
+            assertEquals(
+                listOf("[RD+] Torrentio"),
+                DebridStreamPresentation.apply(groups, settings).single().streams.map { it.name },
+            )
+        } finally {
+            CarScreenActive = false
+        }
     }
 
     @Test

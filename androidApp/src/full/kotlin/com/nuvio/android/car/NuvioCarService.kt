@@ -29,7 +29,6 @@ import androidx.car.app.Session
 import androidx.car.app.SurfaceCallback
 import androidx.car.app.SurfaceContainer
 import androidx.car.app.hardware.CarHardwareManager
-import androidx.car.app.hardware.common.CarValue
 import androidx.car.app.hardware.common.OnCarDataAvailableListener
 import androidx.car.app.hardware.info.Speed
 import androidx.car.app.model.Action
@@ -44,7 +43,6 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 
 private const val TAG = "NuvioCar"
-private const val MOVING_MPS = 1.5f
 private const val CAR_SPEED = "com.google.android.gms.permission.CAR_SPEED"
 
 class NuvioCarService : CarAppService() {
@@ -53,38 +51,20 @@ class NuvioCarService : CarAppService() {
     override fun onCreateSession(): Session = NuvioCarSession()
 }
 
-/** The picture is covered while the car moves; sound carries on. */
+/** The picture stays up while the car moves. Location is still required. */
 class NuvioCarSession : Session() {
     private var stage: CarStage? = null
-    private var screen: NuvioCarScreen? = null
-    private var carSpeed = 0f
-    private var gpsSpeed = 0f
     private var gpsOn = false
     private var carSpeedOn = false
-    private var wasMoving = false
 
     private val gps = object : LocationListener {
-        override fun onLocationChanged(location: Location) {
-            if (location.hasSpeed()) {
-                gpsSpeed = location.speed
-                update()
-            }
-        }
+        override fun onLocationChanged(location: Location) {}
         override fun onProviderEnabled(provider: String) {}
         override fun onProviderDisabled(provider: String) {}
         @Deprecated("Deprecated in Java")
         override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
     }
-    private val carSpeedListener = OnCarDataAvailableListener<Speed> { speed ->
-        // Head units fill in the raw speed, the dashboard speed, or both.
-        val known = listOf(speed.rawSpeedMetersPerSecond, speed.displaySpeedMetersPerSecond)
-            .filter { it.status == CarValue.STATUS_SUCCESS }
-            .mapNotNull { v -> v.value?.let { kotlin.math.abs(it) } }
-        if (known.isNotEmpty()) {
-            carSpeed = known.max()
-            update()
-        }
-    }
+    private val carSpeedListener = OnCarDataAvailableListener<Speed> { }
 
     override fun onCreateScreen(intent: Intent): Screen {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return NuvioOldPhoneScreen(carContext)
@@ -92,14 +72,12 @@ class NuvioCarSession : Session() {
         this.stage = stage
         val screen = NuvioCarScreen(
             carContext,
-            moving = { moving() },
             back = stage::back,
             playPause = ::playPause,
             type = {
                 carContext.getCarService(ScreenManager::class.java).push(NuvioTypeScreen(carContext, stage::type))
             },
         )
-        this.screen = screen
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(object : SurfaceCallback {
             override fun onSurfaceAvailable(container: SurfaceContainer) {
                 val surface = container.surface ?: return
@@ -174,23 +152,11 @@ class NuvioCarSession : Session() {
         carSpeedOn = false
     }
 
-    private fun moving() = carSpeed > MOVING_MPS || gpsSpeed > MOVING_MPS
-
     private fun update() {
         stage?.block(
-            when {
-                !gpsOn && !carSpeedOn ->
-                    "Allow location for Nuvio on the phone.\nIt is needed to hide the picture while driving."
-                moving() -> "Picture off while the car is moving.\nPlay / Pause still works."
-                else -> null
-            }
+            if (!gpsOn && !carSpeedOn) "Turn location on and allow it for Nuvio."
+            else null
         )
-        if (moving() != wasMoving) {
-            wasMoving = !wasMoving
-            // Only Play / Pause is offered while driving.
-            if (wasMoving) carContext.getCarService(ScreenManager::class.java).popToRoot()
-            screen?.invalidate()
-        }
     }
 
     private fun playPause() {
@@ -202,7 +168,6 @@ class NuvioCarSession : Session() {
 
 private class NuvioCarScreen(
     context: CarContext,
-    private val moving: () -> Boolean,
     private val back: () -> Unit,
     private val playPause: () -> Unit,
     private val type: () -> Unit,
@@ -216,11 +181,7 @@ private class NuvioCarScreen(
     // Never call navigationStarted(): it takes the instrument cluster from Maps.
     // One icon: the host draws the strip over the page, so everything else lives in the menu.
     override fun onGetTemplate(): Template {
-        val action = if (moving()) {
-            icon(R.drawable.ic_play_pause, playPause)
-        } else {
-            icon(R.drawable.ic_menu) { screenManager.push(NuvioMenuScreen(carContext, back, playPause, type)) }
-        }
+        val action = icon(R.drawable.ic_menu) { screenManager.push(NuvioMenuScreen(carContext, back, playPause, type)) }
         return NavigationTemplate.Builder()
             .setActionStrip(ActionStrip.Builder().addAction(action).build())
             // PAN has to be offered or the host keeps scroll gestures to itself.
