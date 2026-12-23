@@ -48,7 +48,6 @@ internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
  * and never reset cachedAtMs.
  */
 private fun PlayerScreenRuntime.persistComputedVideoHash(enriched: SubtitleRequestExtras) {
-    if (!playerSettingsUiState.streamReuseLastLinkEnabled) return
     val vid = activeVideoId ?: return
     val cacheKey = StreamLinkCacheRepository.contentKey(
         type = contentType ?: parentMetaType,

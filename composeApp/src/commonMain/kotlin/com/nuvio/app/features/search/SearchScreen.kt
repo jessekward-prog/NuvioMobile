@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
+import com.nuvio.app.core.ui.LocalCarScreen
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.NuvioScreen
@@ -107,8 +108,10 @@ fun SearchScreen(
         }
     }
 
+    val carScreen = LocalCarScreen.current
     ScreenActivityEffect(searchFocusRequestCount) { screenActive ->
-        if (screenActive && searchFocusRequestCount > 0) {
+        // This also runs on the way back from a title, where the car's keyboard would cover the results.
+        if (screenActive && searchFocusRequestCount > 0 && !carScreen) {
             focusRequester.requestFocus()
         }
     }

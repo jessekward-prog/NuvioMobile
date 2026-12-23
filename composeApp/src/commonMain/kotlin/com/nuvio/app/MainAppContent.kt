@@ -54,6 +54,7 @@ import com.nuvio.app.features.simkl.SimklSyncRepository
 import com.nuvio.app.features.simkl.SimklMutationRepository
 import com.nuvio.app.features.simkl.activeRewatchSessionId
 import com.nuvio.app.features.simkl.mediaReference
+import com.nuvio.app.core.ui.LocalCarScreen
 import com.nuvio.app.core.ui.LocalPosterClickAnchor
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.PosterCardStyleRepository
@@ -741,6 +742,7 @@ internal fun MainAppContent(
         it.showResumePromptOnLaunch
     }
 
+    val carScreen = LocalCarScreen.current
     LaunchedEffect(
         initialHomeReady,
         profileSwitchLoading,
@@ -748,6 +750,8 @@ internal fun MainAppContent(
         showResumePromptOnLaunch,
     ) {
         if (!ownsAppRuntime) return@LaunchedEffect
+        // Loading the prompt uses it up, so the car leaves it for the phone: Continue Watching is already on screen.
+        if (carScreen) return@LaunchedEffect
         if (!initialHomeReady || profileSwitchLoading) return@LaunchedEffect
         if (resumePromptItem != null) return@LaunchedEffect
         if (currentRoute is StreamRoute || currentRoute is PlayerRoute || currentRoute is PartyRoute) return@LaunchedEffect

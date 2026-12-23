@@ -29,7 +29,12 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.PlatformTextInputInterceptor
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
@@ -39,6 +44,7 @@ import com.nuvio.app.App
 import com.nuvio.app.initNuvio
 
 private const val TAG = "NuvioCar"
+private const val MENU_BUTTON_DP = 64
 
 /**
  * The phone app's screens, unchanged, in a window on a virtual display that draws into the car's
@@ -47,6 +53,7 @@ private const val TAG = "NuvioCar"
  * us start our activity on such a display, hence the window instead.
  */
 @RequiresApi(Build.VERSION_CODES.Q)
+@OptIn(ExperimentalComposeUiApi::class)
 class CarStage(private val context: Context) {
     private class Screen(val display: VirtualDisplay, val window: Presentation)
 
@@ -58,6 +65,24 @@ class CarStage(private val context: Context) {
     private var host: CarHost? = null
     private var surface: Surface? = null
     private var why: String? = null
+
+    /** A text box was tapped: Android can't open its own keyboard on a virtual display. */
+    var onType: (() -> Unit)? = null
+    private var tapped = 0L
+
+    // Compose starts text input again by itself (window focus, coming back to a page), so only a fresh tap counts.
+    private fun askToType() {
+        if (SystemClock.uptimeMillis() - tapped < 1000) main.post { onType?.invoke() }
+    }
+
+    private val firstTap = PlatformTextInputInterceptor { request, next ->
+        askToType()
+        next.startInputMethod(request)
+    }
+    private val tapWhileFocused = object : SoftwareKeyboardController {
+        override fun show() = askToType()
+        override fun hide() {}
+    }
 
     // Posted: a surface takes one producer at a time, so the other display has to let go first.
     private val connect = Runnable { (if (why == null) picture else cover)?.display?.surface = surface }
@@ -86,26 +111,43 @@ class CarStage(private val context: Context) {
 
     private var pictureView: View? = null
     private val stable = Rect()
+    private var newSurface = false
+    private val settling = Runnable {}
 
     /** Keeps the page clear of the launcher rail and media card, which the surface runs under. */
     fun inset(area: Rect) {
+        // Coming back from split screen, Android Auto sends the right area first, then the old one again,
+        // and takes ten seconds to correct itself. So the first one after a new surface holds for a second.
+        if (newSurface) {
+            newSurface = false
+            main.removeCallbacks(settling)
+            main.postDelayed(settling, 1000)
+        } else if (main.hasCallbacks(settling)) return
         stable.set(area)
         surfaceSize?.let { (width, height) -> fit(width, height) }
     }
 
-    // Held to 16:9: car screens are often wider, so the spare width stays black.
+    // Held to 16:9: car screens are often wider, so the spare width stays black. The car draws its
+    // menu button over the top right, so the page gives up spare width there first and keeps its size.
     private fun fit(width: Int, height: Int) {
         surfaceSize = width to height
-        val side = maxOf(0, (width - height * 16 / 9) / 2)
         val area = if (stable.isEmpty) Rect(0, 0, width, height) else stable
-        pictureView?.setPadding(maxOf(side, area.left), 0, maxOf(side, width - area.right), maxOf(0, height - area.bottom))
+        val edge = width - area.right
+        val spare = maxOf(0, width - height * 16 / 9)
+        val right = maxOf(spare / 2, edge + MENU_BUTTON_DP * carDpi / 160)
+            .coerceAtMost(spare - area.left)
+            .coerceAtLeast(edge)
+        pictureView?.setPadding(maxOf(area.left, spare - right), 0, right, maxOf(0, height - area.bottom))
     }
 
     private var surfaceSize: Pair<Int, Int>? = null
+    private var carDpi = 160
 
-    fun show(surface: Surface, width: Int, height: Int, dpi: Int) {
+    /** [dpi] is the page's own density, [carDpi] the car screen's, which its menu button is sized in. */
+    fun show(surface: Surface, width: Int, height: Int, dpi: Int, carDpi: Int) {
         if (width <= 0 || height <= 0) return
         this.surface = surface
+        this.carDpi = carDpi
         if (picture == null) {
             val covering = screen("nuvio-cover", width, height, dpi, android.R.style.Theme_Black_NoTitleBar) { c ->
                 TextView(c).apply {
@@ -132,7 +174,8 @@ class CarStage(private val context: Context) {
                             LocalNavigationEventDispatcherOwner provides owners,
                             LocalActivityResultRegistryOwner provides owners,
                             LocalCarScreen provides true,
-                        ) { App() }
+                            LocalSoftwareKeyboardController provides tapWhileFocused,
+                        ) { InterceptPlatformTextInput(firstTap) { App() } }
                     }
                 }
             }
@@ -147,6 +190,7 @@ class CarStage(private val context: Context) {
             listOfNotNull(picture, cover).forEach { it.display.resize(width, height, dpi) }
             fit(width, height)
         }
+        newSurface = true
         route()
     }
 
@@ -204,6 +248,7 @@ class CarStage(private val context: Context) {
     fun tap(x: Float, y: Float) {
         val view = target() ?: return
         val t = SystemClock.uptimeMillis()
+        tapped = t
         motion(view, t, t, MotionEvent.ACTION_DOWN, x, y)
         motion(view, t, t + 16, MotionEvent.ACTION_UP, x, y)
     }
@@ -271,9 +316,10 @@ class CarStage(private val context: Context) {
     /** Puts [text] into the focused text field, replacing what is there. */
     fun type(text: String) {
         val field = target()?.findFocus() ?: return
-        val input = field.onCreateInputConnection(EditorInfo()) ?: return
+        val info = EditorInfo()
+        val input = field.onCreateInputConnection(info) ?: return
         input.deleteSurroundingText(10_000, 10_000)
         input.commitText(text, 1)
-        input.performEditorAction(EditorInfo.IME_ACTION_SEARCH)
+        input.performEditorAction(info.imeOptions and EditorInfo.IME_MASK_ACTION)
     }
 }

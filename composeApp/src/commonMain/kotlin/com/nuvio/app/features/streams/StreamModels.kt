@@ -245,6 +245,11 @@ val StreamItem.isDebridDownloadWait: Boolean
         return DebridDownloadLabel.containsMatchIn(text)
     }
 
+/** The link the car resumes with: one that plays by itself, not one kept while it was still downloading. */
+val CachedStreamLink.isReadyForCar: Boolean
+    get() = url.isNotBlank() &&
+        !DebridDownloadLabel.containsMatchIn(listOfNotNull(streamName, streamDescription).joinToString(" "))
+
 private val DebridDownloadLabel =
     Regex("""(?i)(?:\[?\s*(?:rd|tb|pm|ad)\s*download\s*]?|\bnot\s+cached\b|\buncached\b)""")
 

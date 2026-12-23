@@ -1186,7 +1186,11 @@ private fun EmptyStateBlock(
             message = stringResource(Res.string.streams_empty_load_failed_message)
         }
 
-        StreamsEmptyStateReason.NoStreamsFound, null -> {
+        StreamsEmptyStateReason.NoStreamsFound, null -> if (LocalCarScreen.current) {
+            // The car leaves out links the debrid service still has to download, so there may be some.
+            title = stringResource(Res.string.streams_empty_car_title)
+            message = stringResource(Res.string.streams_empty_car_message)
+        } else {
             title = stringResource(Res.string.compose_player_no_streams_found)
             message = stringResource(Res.string.streams_empty_no_streams_message)
         }

@@ -70,26 +70,29 @@ class NuvioCarSession : Session() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return NuvioOldPhoneScreen(carContext)
         val stage = CarStage(carContext)
         this.stage = stage
-        val screen = NuvioCarScreen(
-            carContext,
-            back = stage::back,
-            playPause = ::playPause,
-            type = {
-                carContext.getCarService(ScreenManager::class.java).push(NuvioTypeScreen(carContext, stage::type))
-            },
-        )
+        val type = {
+            val screens = carContext.getCarService(ScreenManager::class.java)
+            if (screens.top !is NuvioTypeScreen) screens.push(NuvioTypeScreen(carContext, stage::type))
+        }
+        stage.onType = type
+        val screen = NuvioCarScreen(carContext, back = stage::back, playPause = ::playPause, type = type)
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(object : SurfaceCallback {
             override fun onSurfaceAvailable(container: SurfaceContainer) {
                 val surface = container.surface ?: return
                 stage.show(
                     surface, container.width, container.height,
                     // 1400 dp across: small text and posters, so more fits without scrolling.
-                    maxOf(120, container.width * 160 / 1400))
+                    maxOf(120, container.width * 160 / 1400),
+                    container.dpi)
                 watchSpeed()
             }
             override fun onSurfaceDestroyed(container: SurfaceContainer) = stage.detach()
             override fun onStableAreaChanged(area: Rect) = stage.inset(area)
             override fun onClick(x: Float, y: Float) = stage.tap(x, y)
+            // Two quick taps arrive as one zoom of exactly 2x, with no click for either of them.
+            override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {
+                if (scaleFactor == 2f && focusX >= 0 && focusY >= 0) stage.tap(focusX, focusY)
+            }
             override fun onScroll(distanceX: Float, distanceY: Float) = stage.drag(distanceX, distanceY)
             override fun onFling(velocityX: Float, velocityY: Float) = stage.fling(velocityX, velocityY)
         })

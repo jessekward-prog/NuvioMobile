@@ -1782,6 +1782,8 @@
     <string name="streams_download_file">Download file</string>
     <string name="streams_open_external_player">Open in external player</string>
     <string name="streams_open_internal_player">Open in internal player</string>
+    <string name="streams_empty_car_message">Start it once on your phone so your debrid service can download it, then try again here.</string>
+    <string name="streams_empty_car_title">Nothing ready to play yet</string>
     <string name="streams_empty_load_failed_message">The installed stream addons failed to return a valid stream response.</string>
     <string name="streams_empty_load_failed_title">Could not load streams</string>
     <string name="playback_unavailable">Playback unavailable</string>

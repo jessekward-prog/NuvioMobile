@@ -227,6 +227,8 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.compose.runtime)
     "fullImplementation"(libs.androidx.activity.compose)
+    // Without this the car code compiles against the 1.0.1 that activity-compose asks for.
+    "fullImplementation"(libs.compose.ui)
     "fullImplementation"("androidx.car.app:app:1.7.0")
     "fullImplementation"("androidx.navigationevent:navigationevent-compose:1.1.1")
     "fullImplementation"("androidx.car.app:app-projected:1.7.0")

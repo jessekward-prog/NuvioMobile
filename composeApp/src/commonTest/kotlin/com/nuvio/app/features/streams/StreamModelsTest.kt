@@ -324,6 +324,18 @@ class StreamModelsTest {
         assertTrue(stream.isSelectableForPlayback(debridEnabled = false))
     }
 
+    @Test
+    fun `car resumes only a saved link that plays by itself`() {
+        val ready = CachedStreamLink(
+            url = "https://example.org/movie.mkv", streamName = "[RD+] Torrentio 1080p",
+            addonName = "Torrentio RD", addonId = "torrentio", cachedAtMs = 1L,
+        )
+        assertTrue(ready.isReadyForCar)
+        assertFalse(ready.copy(streamName = "[RD download] Torrentio 1080p").isReadyForCar)
+        assertFalse(ready.copy(streamDescription = "1080p, not cached").isReadyForCar)
+        assertFalse(ready.copy(url = "", infoHash = hexHash).isReadyForCar)
+    }
+
     // -----------------------------------------------------------------------
     // Helper
     // -----------------------------------------------------------------------
