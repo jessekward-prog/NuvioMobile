@@ -1,5 +1,6 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
@@ -204,7 +205,8 @@ fun NuvioTheme(
         ThemeColors.getColorPalette(appTheme, customThemeColors)
     }
     val colorScheme = buildColorScheme(palette, amoled = amoled)
-    val tokens = defaultNuvioThemeTokens(palette, amoled = amoled, colorScheme = colorScheme)
+    val defaultTokens = defaultNuvioThemeTokens(palette, amoled = amoled, colorScheme = colorScheme)
+    val tokens = if (LocalCarScreen.current) defaultTokens.squared() else defaultTokens
 
     val density = LocalDensity.current
     CompositionLocalProvider(
@@ -225,4 +227,21 @@ fun NuvioTheme(
             SkeletonAnimationProvider(content = content)
         }
     }
+}
+
+private fun NuvioThemeTokens.squared(): NuvioThemeTokens {
+    val shape = RoundedCornerShape(CarCornerRadius)
+    return copy(
+        shapes = shapes.copy(
+            card = shape,
+            compactCard = shape,
+            sheet = shape,
+            dialog = shape,
+            button = shape,
+            chip = shape,
+            poster = shape,
+            playerPanel = shape,
+        ),
+        components = components.copy(navItemShape = shape, posterRadius = CarCornerRadius),
+    )
 }

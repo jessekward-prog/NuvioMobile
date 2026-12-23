@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.ui.carRadius
 import com.nuvio.app.core.ui.LocalCarScreen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -527,7 +528,7 @@ internal fun ResumeBanner(
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(carRadius(18.dp)))
             .background(backdropControlColor(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)))
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {

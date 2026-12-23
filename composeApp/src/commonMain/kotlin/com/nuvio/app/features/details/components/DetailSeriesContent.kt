@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.carRadius
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -532,7 +533,7 @@ private fun SeasonTextChipScrollRow(
             val isSelected = season == currentSeason
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(sizing.seasonChipRadius))
+                    .clip(RoundedCornerShape(carRadius(sizing.seasonChipRadius)))
                     .background(
                         if (isSelected) {
                             backdropControlColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
@@ -652,7 +653,7 @@ private fun SeasonPosterButton(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(sizing.seasonPosterHeight)
-                .clip(RoundedCornerShape(sizing.seasonPosterRadius))
+                .clip(RoundedCornerShape(carRadius(sizing.seasonPosterRadius)))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                 .border(
                     width = if (isSelected) 2.dp else 1.dp,
@@ -661,7 +662,7 @@ private fun SeasonPosterButton(
                     } else {
                         Color.White.copy(alpha = 0.1f)
                     },
-                    shape = RoundedCornerShape(sizing.seasonPosterRadius),
+                    shape = RoundedCornerShape(carRadius(sizing.seasonPosterRadius)),
                 ),
         ) {
             if (imageUrl != null) {

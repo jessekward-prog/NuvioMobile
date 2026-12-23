@@ -8,5 +8,5 @@ import androidx.compose.runtime.collectAsState
 internal fun rememberPosterCardStyleUiState(): PosterCardStyleUiState {
     PosterCardStyleRepository.ensureLoaded()
     val uiState by PosterCardStyleRepository.uiState.collectAsState()
-    return uiState
+    return if (LocalCarScreen.current) uiState.copy(cornerRadiusDp = CarCornerRadius.value.toInt()) else uiState
 }

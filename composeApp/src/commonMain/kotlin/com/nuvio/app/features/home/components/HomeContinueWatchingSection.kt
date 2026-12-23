@@ -61,6 +61,7 @@ import com.nuvio.app.core.ui.landscapePosterHeightForWidth
 import com.nuvio.app.core.ui.landscapePosterWidth
 import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.core.ui.LocalCarScreen
 import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.cloud.cloudLibraryDisplayArtworkUrl
 import com.nuvio.app.features.tracking.WatchProgressSource
@@ -349,7 +350,8 @@ private fun HomeContinueWatchingSectionContent(
         val displayEntries = disintegration.sync(dataSourceKey, items, disintegrationRequest)
 
         NuvioShelfSection(
-            title = title ?: stringResource(Res.string.compose_settings_page_continue_watching),
+            // Car: the top tabs sit where this title was.
+            title = if (LocalCarScreen.current) "" else title ?: stringResource(Res.string.compose_settings_page_continue_watching),
             entries = displayEntries,
             modifier = modifier,
             headerHorizontalPadding = sectionPadding,

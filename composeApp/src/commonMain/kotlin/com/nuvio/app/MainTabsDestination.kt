@@ -1,5 +1,20 @@
 package com.nuvio.app
 
+import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.LocalCarScreen
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -65,6 +80,7 @@ internal fun MainTabsDestination(
     onAddProfileRequested: () -> Unit,
 ) {
     PlatformBackHandler(enabled = rootRouteActive, onBack = onBack)
+    val car = LocalCarScreen.current
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isTabletLayout = useTabletFloatingTabBar || maxWidth >= 768.dp
@@ -121,6 +137,9 @@ internal fun MainTabsDestination(
                 .alpha(if (initialHomeReady) 1f else 0f),
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),
+            topBar = {
+                if (car) CarTopTabs(floatingNavigationItems)
+            },
             bottomBar = {
                 if (!isTabletLayout && !useNativeBottomTabs && navBarStyleSetting == NavBarStyle.CLASSIC) {
                     NuvioClassicNavigationBar {
@@ -175,7 +194,7 @@ internal fun MainTabsDestination(
                     )
                 }
 
-                if (isTabletLayout && !useNativeBottomTabs) {
+                if (isTabletLayout && !useNativeBottomTabs && !car) {
                     val tabletNavBarScrollState = remember { NuvioNavBarScrollState().apply { collapse() } }
                     FloatingNavigationBar(
                         modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 416.dp),
@@ -205,6 +224,41 @@ internal fun MainTabsDestination(
                         glowEnabled = navBarGlowEnabled,
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CarTopTabs(items: List<FloatingNavigationItem>) {
+    val tokens = MaterialTheme.nuvio
+    Row(
+        modifier = Modifier.padding(start = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        items.forEach { item ->
+            Column(
+                modifier = Modifier
+                    .width(IntrinsicSize.Max)
+                    .height(48.dp)
+                    .clickable(onClick = item.onClick)
+                    .padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = item.label,
+                    color = if (item.selected) tokens.colors.textPrimary else tokens.colors.textMuted,
+                    fontSize = 16.sp,
+                    fontWeight = if (item.selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                )
+                Box(
+                    Modifier
+                        .padding(top = 4.dp)
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(if (item.selected) Color(0xFFE8964A) else Color.Transparent),
+                )
             }
         }
     }
