@@ -40,7 +40,7 @@ internal actual object AppIconPlatform {
     fun currentLauncherIconResource(context: Context): Int {
         val option = AppIconOption.fromPlatformName(currentIconName(context))
         val resourceName = if (option == AppIconOption.ORIGINAL) {
-            "ic_launcher"
+            "ic_launcher_copper"
         } else {
             "ic_launcher_${option.key}"
         }

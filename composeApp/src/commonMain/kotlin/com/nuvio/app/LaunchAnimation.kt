@@ -37,7 +37,7 @@ internal fun LaunchAnimation(onFinished: () -> Unit) {
     val currentOnFinished by rememberUpdatedState(onFinished)
     val icon = LocalLaunchIcon.current
     val animationPath = if (icon == AppIconOption.ORIGINAL) {
-        "files/splash.json"
+        "files/splash_copper.json"
     } else {
         "files/splash_${icon.key}.json"
     }

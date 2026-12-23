@@ -18,7 +18,7 @@ internal val AppIconOption.labelResource: StringResource
 
 internal val AppIconOption.previewResource: DrawableResource
     get() = when (this) {
-        AppIconOption.ORIGINAL -> Res.drawable.app_icon_original
+        AppIconOption.ORIGINAL -> Res.drawable.app_icon_copper
         AppIconOption.GOLD -> Res.drawable.app_icon_gold
         AppIconOption.ARCTIC_BLUE -> Res.drawable.app_icon_arctic_blue
         AppIconOption.EMERALD -> Res.drawable.app_icon_emerald
@@ -29,7 +29,7 @@ internal val AppIconOption.previewResource: DrawableResource
 
 internal val AppIconOption.wordmarkResource: DrawableResource
     get() = when (this) {
-        AppIconOption.ORIGINAL -> Res.drawable.app_logo_wordmark_original
+        AppIconOption.ORIGINAL -> Res.drawable.app_logo_wordmark_copper
         AppIconOption.GOLD -> Res.drawable.app_logo_wordmark_gold
         AppIconOption.ARCTIC_BLUE -> Res.drawable.app_logo_wordmark_arctic_blue
         AppIconOption.EMERALD -> Res.drawable.app_logo_wordmark_emerald
